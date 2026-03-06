@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR-код генератор</title>
+    <script src="https://unpkg.com/qr-code-styling@1.8.4/lib/qr-code-styling.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: #fff;
+            padding: 30px;
+        }
+
+        .layout {
+            display: flex;
+            gap: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+            align-items: flex-start;
+        }
+
+        /* ===== LEFT PANEL ===== */
+        .panel {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .section {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 14px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+        .section-header:hover { background: rgba(255,255,255,0.04); }
+
+        .section-header .icon {
+            width: 36px; height: 36px;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+
+        .section-header .title {
+            flex: 1;
+            font-weight: 600;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .section-header .toggle {
+            font-size: 1.4rem;
+            color: rgba(255,255,255,0.5);
+            transition: transform 0.3s;
+        }
+        .section.open .section-header .toggle { transform: rotate(45deg); }
+
+        .section-body {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.35s ease, padding 0.35s ease;
+            padding: 0 20px;
+        }
+        .section.open .section-body {
+            max-height: 1200px;
+            padding: 0 20px 20px;
+        }
+
+        /* Content section */
+        .url-input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        .url-input::placeholder { color: rgba(255,255,255,0.35); }
+        .url-input:focus { border-color: #7c5cfc; }
+
+        /* Colors section */
+        .color-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .color-row label {
+            font-size: 0.9rem;
+            min-width: 130px;
+            color: rgba(255,255,255,0.7);
+        }
+        .color-row input[type="color"] {
+            width: 42px; height: 42px;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            background: none;
+            cursor: pointer;
+            padding: 2px;
+        }
+
+        /* Logo section */
+        .logo-upload-area {
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.3s, background 0.3s;
+            position: relative;
+        }
+        .logo-upload-area:hover {
+            border-color: #7c5cfc;
+            background: rgba(124,92,252,0.05);
+        }
+        .logo-upload-area input { display: none; }
+        .logo-upload-area .upload-text {
+            color: rgba(255,255,255,0.5);
+            font-size: 0.9rem;
+        }
+        .logo-upload-area .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+        .logo-preview {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .logo-preview.visible { display: flex; }
+        .logo-preview img {
+            width: 48px; height: 48px;
+            object-fit: contain;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.1);
+        }
+        .logo-preview span { flex: 1; font-size: 0.85rem; color: rgba(255,255,255,0.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .logo-remove {
+            background: rgba(248,113,113,0.2);
+            color: #f87171;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .logo-size-row {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .logo-size-row.visible { display: flex; }
+        .logo-size-row label { font-size: 0.85rem; color: rgba(255,255,255,0.6); min-width: 90px; }
+        .logo-size-row input[type="range"] { flex: 1; }
+        .logo-size-row .size-val { font-size: 0.85rem; min-width: 35px; text-align: right; }
+
+        /* Design section — style picker */
+        .style-group { margin-bottom: 18px; }
+        .style-group-title {
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .style-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .style-opt {
+            width: 56px; height: 56px;
+            border-radius: 10px;
+            border: 2px solid rgba(255,255,255,0.12);
+            background: rgba(255,255,255,0.06);
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: border-color 0.2s, background 0.2s;
+            padding: 6px;
+        }
+        .style-opt:hover { border-color: rgba(255,255,255,0.3); }
+        .style-opt.active {
+            border-color: #7c5cfc;
+            background: rgba(124,92,252,0.15);
+        }
+        .style-opt svg { width: 100%; height: 100%; }
+
+        /* ===== RIGHT PANEL ===== */
+        .preview-panel {
+            width: 380px;
+            flex-shrink: 0;
+            position: sticky;
+            top: 30px;
+        }
+
+        .preview-card {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .qr-display {
+            background: #fff;
+            border-radius: 16px;
+            padding: 16px;
+            display: inline-block;
+            margin-bottom: 24px;
+            min-width: 280px;
+            min-height: 280px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .qr-display canvas, .qr-display svg { max-width: 100%; }
+
+        .qr-placeholder {
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        /* Quality slider */
+        .quality-section { margin-bottom: 24px; }
+        .quality-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 6px;
+        }
+        .quality-val {
+            text-align: center;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #7c5cfc;
+            margin-top: 4px;
+        }
+        input[type="range"] {
+            width: 100%;
+            accent-color: #7c5cfc;
+        }
+
+        /* Buttons */
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .btn-create {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #7c5cfc, #a855f7);
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-create:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(124,92,252,0.4);
+        }
+
+        .btn-download {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-download:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(16,185,129,0.4);
+        }
+
+        .format-row {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+        .btn-format {
+            padding: 10px 20px;
+            border: 2px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            background: transparent;
+            color: rgba(255,255,255,0.7);
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s;
+        }
+        .btn-format:hover {
+            border-color: #7c5cfc;
+            color: #fff;
+        }
+
+        .error-msg {
+            color: #f87171;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+            display: none;
+        }
+
+        /* Responsive */
+        @media (max-width: 800px) {
+            .layout { flex-direction: column; }
+            .preview-panel { width: 100%; position: static; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="layout">
+    <!-- LEFT PANEL: Settings -->
+    <div class="panel">
+
+        <!-- 1. Content -->
+        <div class="section open">
+            <div class="section-header" onclick="toggleSection(this)">
+                <div class="icon" style="background:rgba(124,92,252,0.2);color:#7c5cfc;">&#127760;</div>
+                <span class="title">Введите содержимое</span>
+                <span class="toggle">+</span>
+            </div>
+            <div class="section-body">
+                <input class="url-input" type="text" id="urlInput" placeholder="https://example.com" />
+            </div>
+        </div>
+
+        <!-- 2. Colors -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                <div class="icon" style="background:rgba(236,72,153,0.2);color:#ec4899;">&#9999;&#65039;</div>
+                <span class="title">Настройте цвета</span>
+                <span class="toggle">+</span>
+            </div>
+            <div class="section-body">
+                <div class="color-row">
+                    <label>Цвет точек</label>
+                    <input type="color" id="dotColor" value="#000000" />
+                </div>
+                <div class="color-row">
+                    <label>Фон QR-кода</label>
+                    <input type="color" id="bgColor" value="#ffffff" />
+                </div>
+                <div class="color-row">
+                    <label>Цвет углов</label>
+                    <input type="color" id="cornerColor" value="#000000" />
+                </div>
+                <div class="color-row">
+                    <label>Цвет точек углов</label>
+                    <input type="color" id="cornerDotColor" value="#000000" />
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Logo -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                <div class="icon" style="background:rgba(59,130,246,0.2);color:#3b82f6;">&#128444;&#65039;</div>
+                <span class="title">Добавьте логотип</span>
+                <span class="toggle">+</span>
+            </div>
+            <div class="section-body">
+                <div class="logo-upload-area" id="logoArea" onclick="document.getElementById('logoFile').click()">
+                    <div class="upload-icon">&#128228;</div>
+                    <div class="upload-text">Нажмите или перетащите изображение</div>
+                    <input type="file" id="logoFile" accept="image/*" />
+                </div>
+                <div class="logo-preview" id="logoPreview">
+                    <img id="logoThumb" src="" alt="" />
+                    <span id="logoName"></span>
+                    <button class="logo-remove" onclick="removeLogo()">Удалить</button>
+                </div>
+                <div class="logo-size-row" id="logoSizeRow">
+                    <label>Размер логотипа</label>
+                    <input type="range" id="logoSize" min="0.1" max="0.5" step="0.05" value="0.3" />
+                    <span class="size-val" id="logoSizeVal">0.3</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Design -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                <div class="icon" style="background:rgba(16,185,129,0.2);color:#10b981;">&#9641;&#65039;</div>
+                <span class="title">Выберите дизайн</span>
+                <span class="toggle">+</span>
+            </div>
+            <div class="section-body">
+
+                <div class="style-group">
+                    <div class="style-group-title">Форма основной части QR-кода</div>
+                    <div class="style-options" id="dotStyleOptions"></div>
+                </div>
+
+                <div class="style-group">
+                    <div class="style-group-title">Форма рамки квадрата</div>
+                    <div class="style-options" id="cornerSquareStyleOptions"></div>
+                </div>
+
+                <div class="style-group">
+                    <div class="style-group-title">Форма точки квадрата</div>
+                    <div class="style-options" id="cornerDotStyleOptions"></div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- RIGHT PANEL: Preview -->
+    <div class="preview-panel">
+        <div class="preview-card">
+            <div class="qr-display" id="qrDisplay">
+                <span class="qr-placeholder">Введите ссылку и нажмите «Создать»</span>
+            </div>
+
+            <div class="quality-section">
+                <div class="quality-labels">
+                    <span>Низкое качество</span>
+                    <span>Высокое качество</span>
+                </div>
+                <input type="range" id="qualitySlider" min="200" max="2000" step="100" value="1000" />
+                <div class="quality-val" id="qualityVal">1000 x 1000 Px</div>
+            </div>
+
+            <p class="error-msg" id="errorMsg"></p>
+
+            <div class="btn-row">
+                <button class="btn-create" id="generateBtn">Создать QR-код</button>
+                <button class="btn-download" id="downloadPng">Скачать PNG</button>
+            </div>
+
+            <div class="format-row">
+                <button class="btn-format" id="downloadSvg">.SVG</button>
+                <button class="btn-format" id="downloadJpeg">.JPEG</button>
+                <button class="btn-format" id="downloadWebp">.WEBP</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ===== Accordion =====
+    function toggleSection(header) {
+        header.closest(".section").classList.toggle("open");
+    }
+
+    // ===== Dot style options =====
+    const dotStyles = [
+        { value: "square",        label: "Квадрат",        svg: `<svg viewBox="0 0 40 40"><rect x="2" y="2" width="12" height="12" fill="white"/><rect x="16" y="2" width="12" height="12" fill="white"/><rect x="2" y="16" width="12" height="12" fill="white"/><rect x="28" y="16" width="10" height="10" fill="white"/><rect x="16" y="28" width="10" height="10" fill="white"/><rect x="2" y="28" width="12" height="12" fill="white"/></svg>` },
+        { value: "dots",          label: "Точки",          svg: `<svg viewBox="0 0 40 40"><circle cx="8" cy="8" r="6" fill="white"/><circle cx="22" cy="8" r="6" fill="white"/><circle cx="8" cy="22" r="6" fill="white"/><circle cx="33" cy="22" r="5" fill="white"/><circle cx="22" cy="33" r="5" fill="white"/><circle cx="8" cy="35" r="5" fill="white"/></svg>` },
+        { value: "rounded",       label: "Скруглённые",    svg: `<svg viewBox="0 0 40 40"><rect x="2" y="2" width="12" height="12" rx="3" fill="white"/><rect x="16" y="2" width="12" height="12" rx="3" fill="white"/><rect x="2" y="16" width="12" height="12" rx="3" fill="white"/><rect x="28" y="16" width="10" height="10" rx="3" fill="white"/><rect x="16" y="28" width="10" height="10" rx="3" fill="white"/></svg>` },
+        { value: "extra-rounded", label: "Очень скруглённые", svg: `<svg viewBox="0 0 40 40"><rect x="2" y="2" width="12" height="12" rx="6" fill="white"/><rect x="16" y="2" width="12" height="12" rx="6" fill="white"/><rect x="2" y="16" width="12" height="12" rx="6" fill="white"/><rect x="28" y="16" width="10" height="10" rx="5" fill="white"/><rect x="2" y="28" width="12" height="12" rx="6" fill="white"/></svg>` },
+        { value: "classy",        label: "Классик",        svg: `<svg viewBox="0 0 40 40"><rect x="2" y="2" width="14" height="14" rx="0" fill="white"/><rect x="18" y="4" width="10" height="10" rx="5" fill="white"/><rect x="4" y="18" width="10" height="10" rx="5" fill="white"/><rect x="26" y="18" width="12" height="12" rx="0" fill="white"/><rect x="4" y="30" width="8" height="8" rx="0" fill="white"/></svg>` },
+        { value: "classy-rounded",label: "Классик скругл.", svg: `<svg viewBox="0 0 40 40"><rect x="2" y="2" width="14" height="14" rx="4" fill="white"/><rect x="18" y="4" width="10" height="10" rx="5" fill="white"/><rect x="4" y="18" width="10" height="10" rx="5" fill="white"/><rect x="26" y="18" width="12" height="12" rx="4" fill="white"/><rect x="4" y="30" width="8" height="8" rx="4" fill="white"/></svg>` },
+    ];
+
+    const cornerSquareStyles = [
+        { value: "square",        label: "Квадрат",      svg: `<svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="0" fill="none" stroke="white" stroke-width="4"/><rect x="12" y="12" width="16" height="16" fill="white"/></svg>` },
+        { value: "dot",           label: "Круг",         svg: `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="white" stroke-width="4"/><circle cx="20" cy="20" r="8" fill="white"/></svg>` },
+        { value: "extra-rounded", label: "Скруглённый",  svg: `<svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="10" fill="none" stroke="white" stroke-width="4"/><rect x="12" y="12" width="16" height="16" rx="4" fill="white"/></svg>` },
+    ];
+
+    const cornerDotStyles = [
+        { value: "square", label: "Квадрат", svg: `<svg viewBox="0 0 40 40"><rect x="8" y="8" width="24" height="24" fill="white"/></svg>` },
+        { value: "dot",    label: "Круг",    svg: `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="12" fill="white"/></svg>` },
+    ];
+
+    let selectedDotStyle = "square";
+    let selectedCornerSquareStyle = "square";
+    let selectedCornerDotStyle = "square";
+
+    function renderStyleOptions(container, styles, selected, onSelect) {
+        container.innerHTML = "";
+        styles.forEach(s => {
+            const div = document.createElement("div");
+            div.className = "style-opt" + (s.value === selected ? " active" : "");
+            div.innerHTML = s.svg;
+            div.title = s.label;
+            div.addEventListener("click", () => {
+                container.querySelectorAll(".style-opt").forEach(o => o.classList.remove("active"));
+                div.classList.add("active");
+                onSelect(s.value);
+            });
+            container.appendChild(div);
+        });
+    }
+
+    renderStyleOptions(document.getElementById("dotStyleOptions"), dotStyles, selectedDotStyle, v => { selectedDotStyle = v; });
+    renderStyleOptions(document.getElementById("cornerSquareStyleOptions"), cornerSquareStyles, selectedCornerSquareStyle, v => { selectedCornerSquareStyle = v; });
+    renderStyleOptions(document.getElementById("cornerDotStyleOptions"), cornerDotStyles, selectedCornerDotStyle, v => { selectedCornerDotStyle = v; });
+
+    // ===== Logo handling =====
+    let logoDataUrl = null;
+
+    document.getElementById("logoFile").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            logoDataUrl = ev.target.result;
+            document.getElementById("logoThumb").src = logoDataUrl;
+            document.getElementById("logoName").textContent = file.name;
+            document.getElementById("logoPreview").classList.add("visible");
+            document.getElementById("logoSizeRow").classList.add("visible");
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // Drag & drop
+    const logoArea = document.getElementById("logoArea");
+    logoArea.addEventListener("dragover", (e) => { e.preventDefault(); logoArea.style.borderColor = "#7c5cfc"; });
+    logoArea.addEventListener("dragleave", () => { logoArea.style.borderColor = ""; });
+    logoArea.addEventListener("drop", (e) => {
+        e.preventDefault();
+        logoArea.style.borderColor = "";
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith("image/")) {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            document.getElementById("logoFile").files = dt.files;
+            document.getElementById("logoFile").dispatchEvent(new Event("change"));
+        }
+    });
+
+    function removeLogo() {
+        logoDataUrl = null;
+        document.getElementById("logoFile").value = "";
+        document.getElementById("logoPreview").classList.remove("visible");
+        document.getElementById("logoSizeRow").classList.remove("visible");
+    }
+
+    document.getElementById("logoSize").addEventListener("input", (e) => {
+        document.getElementById("logoSizeVal").textContent = e.target.value;
+    });
+
+    // ===== Quality slider =====
+    document.getElementById("qualitySlider").addEventListener("input", (e) => {
+        const v = e.target.value;
+        document.getElementById("qualityVal").textContent = v + " x " + v + " Px";
+    });
+
+    // ===== Generate QR =====
+    let qrCode = null;
+
+    const urlInput = document.getElementById("urlInput");
+    const errorMsg = document.getElementById("errorMsg");
+    const qrDisplay = document.getElementById("qrDisplay");
+
+    document.getElementById("generateBtn").addEventListener("click", generate);
+    urlInput.addEventListener("keydown", (e) => { if (e.key === "Enter") generate(); });
+
+    function generate() {
+        const url = urlInput.value.trim();
+        errorMsg.style.display = "none";
+
+        if (!url) {
+            errorMsg.textContent = "Введите ссылку";
+            errorMsg.style.display = "block";
+            return;
+        }
+
+        const size = parseInt(document.getElementById("qualitySlider").value);
+        const logoMargin = parseFloat(document.getElementById("logoSize").value);
+
+        const options = {
+            width: size,
+            height: size,
+            data: url,
+            dotsOptions: {
+                color: document.getElementById("dotColor").value,
+                type: selectedDotStyle,
+            },
+            backgroundOptions: {
+                color: document.getElementById("bgColor").value,
+            },
+            cornersSquareOptions: {
+                color: document.getElementById("cornerColor").value,
+                type: selectedCornerSquareStyle,
+            },
+            cornersDotOptions: {
+                color: document.getElementById("cornerDotColor").value,
+                type: selectedCornerDotStyle,
+            },
+            qrOptions: {
+                errorCorrectionLevel: logoDataUrl ? "H" : "M",
+            },
+        };
+
+        if (logoDataUrl) {
+            options.image = logoDataUrl;
+            options.imageOptions = {
+                crossOrigin: "anonymous",
+                margin: 6,
+                imageSize: logoMargin,
+            };
+        }
+
+        qrDisplay.innerHTML = "";
+        qrCode = new QRCodeStyling(options);
+        qrCode.append(qrDisplay);
+    }
+
+    // ===== Downloads =====
+    document.getElementById("downloadPng").addEventListener("click", () => downloadQR("png"));
+    document.getElementById("downloadSvg").addEventListener("click", () => downloadQR("svg"));
+    document.getElementById("downloadJpeg").addEventListener("click", () => downloadQR("jpeg"));
+    document.getElementById("downloadWebp").addEventListener("click", () => downloadQR("webp"));
+
+    function downloadQR(ext) {
+        if (!qrCode) {
+            errorMsg.textContent = "Сначала создайте QR-код";
+            errorMsg.style.display = "block";
+            return;
+        }
+        qrCode.download({ name: "qrcode", extension: ext });
+    }
+</script>
+
+</body>
+</html>
